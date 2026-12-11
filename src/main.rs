@@ -41,6 +41,10 @@ struct Args {
     #[arg(long)]
     ignore_commented: bool,
 
+    /// Use only HTTPS mirrors.
+    #[arg(long)]
+    https_only: bool,
+
     /// Append unreachable or timed-out mirrors at the bottom as comments.
     #[arg(long)]
     keep_failed: bool,
@@ -114,7 +118,7 @@ async fn load_mirrorlist_content(args: &Args) -> Result<String> {
 }
 
 /// Extract and deduplicate mirror URLs while preserving their original order.
-fn parse_mirrorlist(content: &str, ignore_commented: bool) -> Vec<String> {
+fn parse_mirrorlist(content: &str, ignore_commented: bool, https_only: bool) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut urls = Vec::new();
 
@@ -143,7 +147,8 @@ fn parse_mirrorlist(content: &str, ignore_commented: bool) -> Vec<String> {
         };
 
         let url = rest.trim();
-        if !(url.starts_with("http://") || url.starts_with("https://")) {
+        let accepted = url.starts_with("https://") || (!https_only && url.starts_with("http://"));
+        if !accepted {
             continue;
         }
 
@@ -487,7 +492,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
 
     let content = load_mirrorlist_content(&args).await?;
-    let urls = parse_mirrorlist(&content, args.ignore_commented);
+    let urls = parse_mirrorlist(&content, args.ignore_commented, args.https_only);
 
     let results = probe_all(
         &urls,

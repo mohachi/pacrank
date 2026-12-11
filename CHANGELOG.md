@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `--top <N>` to emit only the N fastest reachable mirrors.
 - Added `--quiet` to suppress unreachable-mirror warnings.
 - Added `--verbose` to print the latency ranking and probe details to stderr.
+- Added `--https-only` to filter out HTTP mirrors.
 
 ## [0.2.0] - 2026-12-11
 

@@ -94,6 +94,7 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ \
 | `[FILE]` | Mirrorlist file to read; omit or use `-` for stdin | stdin |
 | `-m`, `--method <METHOD>` | Probe method: `http`, `tcp`, or `icmp` | `http` |
 | `--ignore-commented` | Parse only active `Server = ...` lines | `false` |
+| `--https-only` | Use only HTTPS mirrors | `false` |
 | `--keep-failed` | Append unreachable mirrors as `# Server = ...` | `false` |
 | `-c`, `--concurrency <N>` | Maximum simultaneous probes | `32` |
 | `-t`, `--timeout-ms <MS>` | Per-probe timeout in milliseconds | `2000` |
