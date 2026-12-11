@@ -1,0 +1,14 @@
+[package]
+name = "pacrank"
+version = "0.1.0"
+edition = "2021"
+description = "Rank pacman mirrors by latency"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio = { version = "1", features = ["full"] }
+url = "2"
