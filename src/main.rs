@@ -60,6 +60,10 @@ struct Args {
     /// Keep only the N fastest reachable mirrors in the output.
     #[arg(long, value_name = "N")]
     top: Option<usize>,
+
+    /// Suppress warnings about unreachable mirrors.
+    #[arg(short = 'q', long)]
+    quiet: bool,
 }
 
 #[derive(Debug)]
@@ -157,6 +161,7 @@ async fn probe_all(
     concurrency: usize,
     timeout: Duration,
     samples: usize,
+    quiet: bool,
 ) -> Result<Vec<ProbeResult>> {
     let client = reqwest::Client::builder()
         .user_agent(concat!("pacrank/", env!("CARGO_PKG_VERSION")))
@@ -181,7 +186,7 @@ async fn probe_all(
                 }
             };
 
-            let result = probe_single_mirror(method, &client, url, timeout, samples).await;
+            let result = probe_single_mirror(method, &client, url, timeout, samples, quiet).await;
             drop(permit);
             (index, result)
         });
@@ -201,6 +206,7 @@ async fn probe_single_mirror(
     url: String,
     timeout: Duration,
     samples: usize,
+    quiet: bool,
 ) -> ProbeResult {
     let target = expand_placeholders(&url);
     let mut best_latency: Option<Duration> = None;
@@ -221,7 +227,7 @@ async fn probe_single_mirror(
         }
     }
 
-    if best_latency.is_none() {
+    if best_latency.is_none() && !quiet {
         let error = last_error
             .map(|error| error.to_string())
             .unwrap_or_else(|| "unknown error".to_string());
@@ -426,6 +432,7 @@ async fn main() -> Result<()> {
         args.concurrency,
         Duration::from_millis(args.timeout_ms),
         args.samples,
+        args.quiet,
     )
     .await?;
 

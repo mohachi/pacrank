@@ -92,6 +92,7 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ | pacrank --top 5
 | `-t`, `--timeout-ms <MS>` | Per-probe timeout in milliseconds | `2000` |
 | `-n`, `--samples <N>` | Attempts per mirror; the fastest result is kept | `2` |
 | `--top <N>` | Emit only the N fastest reachable mirrors | all |
+| `-q`, `--quiet` | Suppress unreachable-mirror warnings | `false` |
 
 ### Probe methods
 
