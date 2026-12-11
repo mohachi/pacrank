@@ -64,6 +64,10 @@ struct Args {
     /// Suppress warnings about unreachable mirrors.
     #[arg(short = 'q', long)]
     quiet: bool,
+
+    /// Print the latency ranking and probe details to stderr.
+    #[arg(short = 'v', long)]
+    verbose: bool,
 }
 
 #[derive(Debug)]
@@ -72,6 +76,8 @@ struct ProbeResult {
     url: String,
     /// Fastest successful probe latency, if the mirror was reachable.
     latency: Option<Duration>,
+    /// Number of attempts that completed successfully.
+    successful_samples: usize,
 }
 
 /// Read the mirrorlist from a file, or from standard input when no file is given.
@@ -182,7 +188,14 @@ async fn probe_all(
             let permit = match semaphore.acquire_owned().await {
                 Ok(permit) => permit,
                 Err(_) => {
-                    return (index, ProbeResult { url, latency: None });
+                    return (
+                        index,
+                        ProbeResult {
+                            url,
+                            latency: None,
+                            successful_samples: 0,
+                        },
+                    );
                 }
             };
 
@@ -210,6 +223,7 @@ async fn probe_single_mirror(
 ) -> ProbeResult {
     let target = expand_placeholders(&url);
     let mut best_latency: Option<Duration> = None;
+    let mut successful_samples = 0;
     let mut last_error = None;
 
     for _ in 0..samples {
@@ -221,6 +235,7 @@ async fn probe_single_mirror(
 
         match measurement {
             Ok(latency) => {
+                successful_samples += 1;
                 best_latency = Some(best_latency.map_or(latency, |current| current.min(latency)));
             }
             Err(error) => last_error = Some(error),
@@ -237,6 +252,7 @@ async fn probe_single_mirror(
     ProbeResult {
         url,
         latency: best_latency,
+        successful_samples,
     }
 }
 
@@ -370,13 +386,19 @@ async fn measure_icmp(url: &str, timeout_duration: Duration) -> Result<Duration>
     Ok(start.elapsed())
 }
 
-/// Sort reachable mirrors by latency and produce pacman mirrorlist text.
-fn format_output(results: &[ProbeResult], keep_failed: bool, top: Option<usize>) -> String {
+/// Return reachable mirrors sorted from fastest to slowest.
+fn sorted_reachable(results: &[ProbeResult]) -> Vec<&ProbeResult> {
     let mut reachable: Vec<&ProbeResult> = results
         .iter()
         .filter(|result| result.latency.is_some())
         .collect();
     reachable.sort_by_key(|result| result.latency.expect("filtered to successful probes"));
+    reachable
+}
+
+/// Sort reachable mirrors by latency and produce pacman mirrorlist text.
+fn format_output(results: &[ProbeResult], keep_failed: bool, top: Option<usize>) -> String {
+    let mut reachable = sorted_reachable(results);
 
     if let Some(limit) = top {
         reachable.truncate(limit);
@@ -408,6 +430,47 @@ fn format_output(results: &[ProbeResult], keep_failed: bool, top: Option<usize>)
     output
 }
 
+/// Print the latency ranking and probe details to stderr.
+fn print_verbose(results: &[ProbeResult], top: Option<usize>, samples: usize) {
+    let mut reachable = sorted_reachable(results);
+    if let Some(limit) = top {
+        reachable.truncate(limit);
+    }
+
+    if reachable.is_empty() {
+        eprintln!("No reachable mirrors.");
+    } else {
+        eprintln!("Ranked reachable mirrors:");
+        for (index, result) in reachable.iter().enumerate() {
+            let latency = result
+                .latency
+                .expect("sorted reachable mirrors have a latency");
+            eprintln!(
+                "{:>3}. {:>9.3} ms  {}/{} samples  {}",
+                index + 1,
+                latency.as_secs_f64() * 1000.0,
+                result.successful_samples,
+                samples,
+                result.url
+            );
+        }
+    }
+
+    let failed: Vec<&ProbeResult> = results
+        .iter()
+        .filter(|result| result.latency.is_none())
+        .collect();
+    if !failed.is_empty() {
+        eprintln!("Unreachable or timed-out mirrors:");
+        for result in failed {
+            eprintln!(
+                "  failed  {}/{} samples  {}",
+                result.successful_samples, samples, result.url
+            );
+        }
+    }
+}
+
 /// Write formatted mirrorlist text to stdout.
 fn write_output(content: &str) -> Result<()> {
     use std::io::Write;
@@ -435,6 +498,10 @@ async fn main() -> Result<()> {
         args.quiet,
     )
     .await?;
+
+    if args.verbose {
+        print_verbose(&results, args.top, args.samples);
+    }
 
     let output = format_output(&results, args.keep_failed, args.top);
     write_output(&output)

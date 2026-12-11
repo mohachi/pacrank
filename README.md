@@ -80,6 +80,13 @@ Keep only the five fastest reachable mirrors:
 curl -fsSL https://archlinux.org/mirrorlist/all/ | pacrank --top 5
 ```
 
+Show the latency ranking on stderr while writing a clean mirrorlist to stdout:
+
+```sh
+curl -fsSL https://archlinux.org/mirrorlist/all/ \
+  | pacrank --verbose > mirrorlist
+```
+
 ### Options
 
 | Flag / Short | Description | Default |
@@ -93,6 +100,7 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ | pacrank --top 5
 | `-n`, `--samples <N>` | Attempts per mirror; the fastest result is kept | `2` |
 | `--top <N>` | Emit only the N fastest reachable mirrors | all |
 | `-q`, `--quiet` | Suppress unreachable-mirror warnings | `false` |
+| `-v`, `--verbose` | Print latency ranking and probe details to stderr | `false` |
 
 ### Probe methods
 
