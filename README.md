@@ -47,11 +47,18 @@ exits with an error instead of waiting for input.
 curl -fsSL https://archlinux.org/mirrorlist/all/ | pacrank
 ```
 
-Write the ranked result directly to a file:
+Write the ranked result directly to a file with shell redirection:
 
 ```sh
 curl -fsSL https://archlinux.org/mirrorlist/all/ \
-  | pacrank --output /tmp/mirrorlist.ranked
+  | pacrank > /tmp/mirrorlist.ranked
+```
+
+Write to a privileged destination with `tee`:
+
+```sh
+curl -fsSL https://archlinux.org/mirrorlist/all/ \
+  | pacrank | sudo tee /etc/pacman.d/mirrorlist >/dev/null
 ```
 
 Rank a local mirrorlist:
@@ -72,7 +79,6 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ \
 | Flag / Short | Description | Default |
 | :--- | :--- | :--- |
 | `[FILE]` | Mirrorlist file to read; omit or use `-` for stdin | stdin |
-| `-o`, `--output <PATH>` | Write output to a file, creating parent directories | stdout |
 | `-m`, `--method <METHOD>` | Probe method: `http`, `tcp`, or `icmp` | `http` |
 | `--ignore-commented` | Parse only active `Server = ...` lines | `false` |
 | `--keep-failed` | Append unreachable mirrors as `# Server = ...` | `false` |

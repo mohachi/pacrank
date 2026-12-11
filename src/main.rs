@@ -33,10 +33,6 @@ struct Args {
     #[arg(value_name = "FILE")]
     file: Option<PathBuf>,
 
-    /// Write the ranked mirrorlist to a file instead of stdout.
-    #[arg(short = 'o', long, value_name = "PATH")]
-    output: Option<PathBuf>,
-
     /// Latency probe method.
     #[arg(short = 'm', long, value_enum, default_value_t = ProbeMethod::Http)]
     method: ProbeMethod,
@@ -395,32 +391,15 @@ fn format_output(results: &[ProbeResult], keep_failed: bool) -> String {
     output
 }
 
-/// Write formatted mirrorlist text to a file or stdout.
-async fn write_output(content: &str, output: Option<&Path>) -> Result<()> {
-    match output {
-        Some(path) => {
-            if let Some(parent) = path.parent() {
-                if !parent.as_os_str().is_empty() {
-                    tokio::fs::create_dir_all(parent).await.with_context(|| {
-                        format!("failed to create output directory {}", parent.display())
-                    })?;
-                }
-            }
+/// Write formatted mirrorlist text to stdout.
+fn write_output(content: &str) -> Result<()> {
+    use std::io::Write;
 
-            tokio::fs::write(path, content)
-                .await
-                .with_context(|| format!("failed to write output file {}", path.display()))
-        }
-        None => {
-            use std::io::Write;
-
-            let mut stdout = std::io::stdout().lock();
-            stdout
-                .write_all(content.as_bytes())
-                .context("failed to write output to stdout")?;
-            stdout.flush().context("failed to flush stdout")
-        }
-    }
+    let mut stdout = std::io::stdout().lock();
+    stdout
+        .write_all(content.as_bytes())
+        .context("failed to write output to stdout")?;
+    stdout.flush().context("failed to flush stdout")
 }
 
 #[tokio::main]
@@ -440,5 +419,5 @@ async fn main() -> Result<()> {
     .await?;
 
     let output = format_output(&results, args.keep_failed);
-    write_output(&output, args.output.as_deref()).await
+    write_output(&output)
 }
