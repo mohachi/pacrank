@@ -132,6 +132,15 @@ With `--keep-failed`, failed mirrors are appended after a comment header:
 Diagnostics and warnings are written to stderr, so stdout stays clean for the
 generated mirrorlist.
 
+## Development
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

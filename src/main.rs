@@ -511,3 +511,99 @@ async fn main() -> Result<()> {
     let output = format_output(&results, args.keep_failed, args.top);
     write_output(&output)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn probe_result(url: &str, latency_ms: Option<u64>, successful_samples: usize) -> ProbeResult {
+        ProbeResult {
+            url: url.to_string(),
+            latency: latency_ms.map(Duration::from_millis),
+            successful_samples,
+        }
+    }
+
+    #[test]
+    fn parse_mirrorlist_keeps_first_seen_order_and_deduplicates() {
+        let input = "\n\
+Server = https://mirror-b.example/$repo/os/$arch\n\
+#Server = http://mirror-a.example/$repo/os/$arch\n\
+# Server = https://mirror-c.example/$repo/os/$arch\n\
+Server = https://mirror-b.example/$repo/os/$arch\n\
+Server = ftp://ignored.example/$repo/os/$arch\n";
+
+        assert_eq!(
+            parse_mirrorlist(input, false, false),
+            vec![
+                "https://mirror-b.example/$repo/os/$arch",
+                "http://mirror-a.example/$repo/os/$arch",
+                "https://mirror-c.example/$repo/os/$arch",
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_mirrorlist_can_ignore_commented_entries() {
+        let input = "\
+Server = https://active.example/$repo/os/$arch\n\
+#Server = https://commented.example/$repo/os/$arch\n";
+
+        assert_eq!(
+            parse_mirrorlist(input, true, false),
+            vec!["https://active.example/$repo/os/$arch"]
+        );
+    }
+
+    #[test]
+    fn parse_mirrorlist_can_filter_to_https_only() {
+        let input = "\
+Server = http://insecure.example/$repo/os/$arch\n\
+Server = https://secure.example/$repo/os/$arch\n\
+#Server = http://commented.example/$repo/os/$arch\n";
+
+        assert_eq!(
+            parse_mirrorlist(input, false, true),
+            vec!["https://secure.example/$repo/os/$arch"]
+        );
+    }
+
+    #[test]
+    fn expand_placeholders_replaces_repo_and_arch() {
+        assert_eq!(
+            expand_placeholders("https://mirror.example/$repo/os/$arch"),
+            "https://mirror.example/core/os/x86_64"
+        );
+    }
+
+    #[test]
+    fn format_output_sorts_reachable_and_appends_failed_mirrors() {
+        let results = vec![
+            probe_result("https://slow.example/$repo/os/$arch", Some(50), 2),
+            probe_result("https://fast.example/$repo/os/$arch", Some(10), 1),
+            probe_result("https://failed.example/$repo/os/$arch", None, 0),
+        ];
+
+        assert_eq!(
+            format_output(&results, true, None),
+            "Server = https://fast.example/$repo/os/$arch\n\
+Server = https://slow.example/$repo/os/$arch\n\
+\n\
+# Unreachable or timed-out mirrors\n\
+# Server = https://failed.example/$repo/os/$arch\n"
+        );
+    }
+
+    #[test]
+    fn format_output_applies_top_limit() {
+        let results = vec![
+            probe_result("https://slow.example/$repo/os/$arch", Some(50), 1),
+            probe_result("https://fast.example/$repo/os/$arch", Some(10), 1),
+        ];
+
+        assert_eq!(
+            format_output(&results, false, Some(1)),
+            "Server = https://fast.example/$repo/os/$arch\n"
+        );
+    }
+}

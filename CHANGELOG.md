@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `--quiet` to suppress unreachable-mirror warnings.
 - Added `--verbose` to print the latency ranking and probe details to stderr.
 - Added `--https-only` to filter out HTTP mirrors.
+- Added unit tests for parsing, formatting, and placeholder expansion.
+- Added CLI integration tests covering stdin, `--top`, `--quiet`, `--verbose`, and `--https-only`.
 
 ## [0.2.0] - 2026-12-11
 
