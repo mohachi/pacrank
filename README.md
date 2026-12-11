@@ -74,6 +74,12 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ \
   | pacrank --method tcp --keep-failed
 ```
 
+Keep only the five fastest reachable mirrors:
+
+```sh
+curl -fsSL https://archlinux.org/mirrorlist/all/ | pacrank --top 5
+```
+
 ### Options
 
 | Flag / Short | Description | Default |
@@ -85,6 +91,7 @@ curl -fsSL https://archlinux.org/mirrorlist/all/ \
 | `-c`, `--concurrency <N>` | Maximum simultaneous probes | `32` |
 | `-t`, `--timeout-ms <MS>` | Per-probe timeout in milliseconds | `2000` |
 | `-n`, `--samples <N>` | Attempts per mirror; the fastest result is kept | `2` |
+| `--top <N>` | Emit only the N fastest reachable mirrors | all |
 
 ### Probe methods
 

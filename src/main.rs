@@ -56,6 +56,10 @@ struct Args {
     /// Number of probe attempts per mirror; the fastest result is kept.
     #[arg(short = 'n', long, value_name = "N", default_value_t = 2)]
     samples: usize,
+
+    /// Keep only the N fastest reachable mirrors in the output.
+    #[arg(long, value_name = "N")]
+    top: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -73,6 +77,9 @@ async fn load_mirrorlist_content(args: &Args) -> Result<String> {
     }
     if args.samples == 0 {
         bail!("--samples must be greater than 0");
+    }
+    if args.top == Some(0) {
+        bail!("--top must be greater than 0");
     }
 
     match args.file.as_deref() {
@@ -358,12 +365,16 @@ async fn measure_icmp(url: &str, timeout_duration: Duration) -> Result<Duration>
 }
 
 /// Sort reachable mirrors by latency and produce pacman mirrorlist text.
-fn format_output(results: &[ProbeResult], keep_failed: bool) -> String {
+fn format_output(results: &[ProbeResult], keep_failed: bool, top: Option<usize>) -> String {
     let mut reachable: Vec<&ProbeResult> = results
         .iter()
         .filter(|result| result.latency.is_some())
         .collect();
     reachable.sort_by_key(|result| result.latency.expect("filtered to successful probes"));
+
+    if let Some(limit) = top {
+        reachable.truncate(limit);
+    }
 
     let mut output = String::new();
     for result in reachable {
@@ -418,6 +429,6 @@ async fn main() -> Result<()> {
     )
     .await?;
 
-    let output = format_output(&results, args.keep_failed);
+    let output = format_output(&results, args.keep_failed, args.top);
     write_output(&output)
 }
